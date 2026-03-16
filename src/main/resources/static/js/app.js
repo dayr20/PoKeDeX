@@ -133,6 +133,15 @@ function setupEventListeners() {
     if (teamSearchInput) {
         teamSearchInput.addEventListener('input', debounce(searchTeamPokemon, 300));
     }
+
+    // Close team search results when clicking outside
+    document.addEventListener('click', (e) => {
+        const results = document.getElementById('team-search-results');
+        const input = document.getElementById('team-search-input');
+        if (results && input && !results.contains(e.target) && e.target !== input) {
+            results.style.display = 'none';
+        }
+    });
 }
 
 // ===== VIEW SWITCHING =====
@@ -844,13 +853,16 @@ function renderTeamAnalysis() {
     container.innerHTML = html;
 }
 
-function addToTeam(pokemon) {
+function addToTeamById(id) {
+    const pokemon = allPokemon.find(p => p.id === id);
+    if (!pokemon) return;
+
     if (team.length >= 6) {
         alert('Ton équipe est déjà complète (6 Pokémon max) !');
         return;
     }
     if (team.some(m => m.id === pokemon.id)) {
-        alert(`${pokemon.name} est déjà dans ton équipe !`);
+        alert(pokemon.name + ' est déjà dans ton équipe !');
         return;
     }
     team.push({
@@ -860,14 +872,36 @@ function addToTeam(pokemon) {
         sprite: pokemon.sprite
     });
     localStorage.setItem('pokedex-team', JSON.stringify(team));
+
+    // Clear search
+    const input = document.getElementById('team-search-input');
+    const results = document.getElementById('team-search-results');
+    if (input) input.value = '';
+    if (results) { results.innerHTML = ''; results.style.display = 'none'; }
+
     renderTeamBuilder();
 }
 
 function addToTeamFromModal(id) {
     const pokemon = allPokemon.find(p => p.id === id);
-    if (pokemon) {
-        addToTeam(pokemon);
+    if (!pokemon) return;
+
+    if (team.length >= 6) {
+        alert('Ton équipe est déjà complète (6 Pokémon max) !');
+        return;
     }
+    if (team.some(m => m.id === pokemon.id)) {
+        alert(pokemon.name + ' est déjà dans ton équipe !');
+        return;
+    }
+    team.push({
+        id: pokemon.id,
+        name: pokemon.name,
+        types: pokemon.types,
+        sprite: pokemon.sprite
+    });
+    localStorage.setItem('pokedex-team', JSON.stringify(team));
+    alert(pokemon.name + ' ajouté à ton équipe !');
 }
 
 function removeFromTeam(index) {
@@ -893,10 +927,10 @@ function searchTeamPokemon() {
         .slice(0, 10);
 
     if (matches.length === 0) {
-        results.innerHTML = '<div class="team-result-item">Aucun résultat</div>';
+        results.innerHTML = '<div class="team-result-item no-click">Aucun résultat</div>';
     } else {
         results.innerHTML = matches.map(p => `
-            <div class="team-result-item" onclick="addToTeam({id:${p.id},name:'${p.name}',types:${JSON.stringify(p.types)},sprite:'${p.sprite}'}); document.getElementById('team-search-input').value=''; document.getElementById('team-search-results').style.display='none';">
+            <div class="team-result-item" onclick="addToTeamById(${p.id})">
                 <img src="${p.sprite}" alt="${p.name}" class="team-result-img">
                 <span class="team-result-name">${p.name}</span>
                 <span class="team-result-types">${p.types.map(t => typeTranslations[t]).join(' / ')}</span>
