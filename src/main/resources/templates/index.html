@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pokédex - Spring Boot</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <header>
+        <div class="header-content">
+            <div class="logo">
+                <div class="pokeball-icon"></div>
+                <h1>Pokédex</h1>
+                <span class="badge">Spring Boot</span>
+            </div>
+            <nav>
+                <button class="nav-btn active" data-view="all">Tous</button>
+                <button class="nav-btn" data-view="favorites">
+                    <span class="star">★</span> Favoris
+                </button>
+                <button class="theme-toggle" id="theme-toggle" title="Changer de thème">
+                    🌙
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        <section class="controls">
+            <div class="search-bar">
+                <input type="text" id="search" placeholder="Rechercher un Pokémon..." autocomplete="off">
+            </div>
+            <div class="filters">
+                <select id="type-filter">
+                    <option value="">Tous les types</option>
+                </select>
+                <select id="gen-filter">
+                    <option value="">Toutes les générations</option>
+                    <option value="1">Génération I (1-151)</option>
+                    <option value="2">Génération II (152-251)</option>
+                    <option value="3">Génération III (252-386)</option>
+                    <option value="4">Génération IV (387-493)</option>
+                    <option value="5">Génération V (494-649)</option>
+                    <option value="6">Génération VI (650-721)</option>
+                    <option value="7">Génération VII (722-809)</option>
+                    <option value="8">Génération VIII (810-905)</option>
+                    <option value="9">Génération IX (906-1025)</option>
+                </select>
+                <select id="sort-filter">
+                    <option value="id-asc">N° croissant</option>
+                    <option value="id-desc">N° décroissant</option>
+                    <option value="name-asc">A → Z</option>
+                    <option value="name-desc">Z → A</option>
+                </select>
+            </div>
+        </section>
+
+        <section id="pokemon-count" class="pokemon-count"></section>
+
+        <section id="pokemon-grid" class="pokemon-grid">
+            <div class="loading">
+                <div class="pokeball-spinner"></div>
+                <p>Chargement des Pokémon...</p>
+            </div>
+        </section>
+
+        <!-- Infinite scroll sentinel -->
+        <div id="scroll-sentinel" class="scroll-sentinel"></div>
+    </main>
+
+    <!-- Modal détail -->
+    <div id="modal" class="modal">
+        <div class="modal-content">
+            <button class="modal-close">&times;</button>
+            <div id="modal-body" class="modal-body"></div>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+</body>
+</html>
