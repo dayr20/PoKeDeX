@@ -1,6 +1,7 @@
 package com.pokedex.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.pokedex.model.Encounter;
 import com.pokedex.model.Pokemon;
 import com.pokedex.model.PokemonDetail;
 import org.springframework.cache.annotation.Cacheable;
@@ -332,6 +333,40 @@ public class PokemonService {
         }
 
         return String.join(", ", conditions);
+    }
+
+    /**
+     * Fetch encounter locations for a Pokemon
+     */
+    @Cacheable(value = "encounters", key = "#id")
+    public List<Encounter> getEncounters(int id) {
+        try {
+            JsonNode data = webClient.get()
+                    .uri("/pokemon/{id}/encounters", id)
+                    .retrieve()
+                    .bodyToMono(JsonNode.class)
+                    .block();
+
+            if (data == null || !data.isArray()) return List.of();
+
+            List<Encounter> encounters = new ArrayList<>();
+            for (JsonNode loc : data) {
+                String locationName = loc.get("location_area").get("name").asText()
+                        .replace("-", " ");
+
+                List<Encounter.VersionDetail> versions = new ArrayList<>();
+                for (JsonNode vd : loc.get("version_details")) {
+                    String version = vd.get("version").get("name").asText();
+                    int chance = vd.get("max_chance").asInt();
+                    versions.add(new Encounter.VersionDetail(version, chance));
+                }
+
+                encounters.add(new Encounter(locationName, versions));
+            }
+            return encounters;
+        } catch (Exception e) {
+            return List.of();
+        }
     }
 
     private int extractIdFromUrl(String url) {

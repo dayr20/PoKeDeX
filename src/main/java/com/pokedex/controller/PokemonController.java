@@ -1,5 +1,6 @@
 package com.pokedex.controller;
 
+import com.pokedex.model.Encounter;
 import com.pokedex.model.Pokemon;
 import com.pokedex.model.PokemonDetail;
 import com.pokedex.service.PokemonService;
@@ -49,5 +50,15 @@ public class PokemonController {
             return ResponseEntity.notFound().build();
         }
         return ResponseEntity.ok(detail);
+    }
+
+    /**
+     * API - Récupérer les localisations d'un Pokémon
+     */
+    @GetMapping("/api/pokemon/{id}/encounters")
+    @ResponseBody
+    public ResponseEntity<List<Encounter>> getEncounters(@PathVariable int id) {
+        List<Encounter> encounters = pokemonService.getEncounters(id);
+        return ResponseEntity.ok(encounters);
     }
 }

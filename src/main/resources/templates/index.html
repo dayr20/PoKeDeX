@@ -19,6 +19,9 @@
                 <button class="nav-btn" data-view="favorites">
                     <span class="star">★</span> Favoris
                 </button>
+                <button class="nav-btn" data-view="types">💪 Types</button>
+                <button class="nav-btn" data-view="team">💾 Équipe</button>
+                <button class="nav-btn" data-view="quiz">🎯 Quiz</button>
                 <button class="theme-toggle" id="theme-toggle" title="Changer de thème">
                     🌙
                 </button>
@@ -27,46 +30,93 @@
     </header>
 
     <main>
-        <section class="controls">
-            <div class="search-bar">
-                <input type="text" id="search" placeholder="Rechercher un Pokémon..." autocomplete="off">
-            </div>
-            <div class="filters">
-                <select id="type-filter">
-                    <option value="">Tous les types</option>
-                </select>
-                <select id="gen-filter">
-                    <option value="">Toutes les générations</option>
-                    <option value="1">Génération I (1-151)</option>
-                    <option value="2">Génération II (152-251)</option>
-                    <option value="3">Génération III (252-386)</option>
-                    <option value="4">Génération IV (387-493)</option>
-                    <option value="5">Génération V (494-649)</option>
-                    <option value="6">Génération VI (650-721)</option>
-                    <option value="7">Génération VII (722-809)</option>
-                    <option value="8">Génération VIII (810-905)</option>
-                    <option value="9">Génération IX (906-1025)</option>
-                </select>
-                <select id="sort-filter">
-                    <option value="id-asc">N° croissant</option>
-                    <option value="id-desc">N° décroissant</option>
-                    <option value="name-asc">A → Z</option>
-                    <option value="name-desc">Z → A</option>
-                </select>
-            </div>
-        </section>
+        <!-- ===== POKÉDEX VIEW (default) ===== -->
+        <div id="pokedex-view">
+            <section class="controls">
+                <div class="search-bar">
+                    <input type="text" id="search" placeholder="Rechercher un Pokémon..." autocomplete="off">
+                </div>
+                <div class="filters">
+                    <select id="type-filter">
+                        <option value="">Tous les types</option>
+                    </select>
+                    <select id="gen-filter">
+                        <option value="">Toutes les générations</option>
+                        <option value="1">Génération I (1-151)</option>
+                        <option value="2">Génération II (152-251)</option>
+                        <option value="3">Génération III (252-386)</option>
+                        <option value="4">Génération IV (387-493)</option>
+                        <option value="5">Génération V (494-649)</option>
+                        <option value="6">Génération VI (650-721)</option>
+                        <option value="7">Génération VII (722-809)</option>
+                        <option value="8">Génération VIII (810-905)</option>
+                        <option value="9">Génération IX (906-1025)</option>
+                    </select>
+                    <select id="sort-filter">
+                        <option value="id-asc">N° croissant</option>
+                        <option value="id-desc">N° décroissant</option>
+                        <option value="name-asc">A → Z</option>
+                        <option value="name-desc">Z → A</option>
+                    </select>
+                </div>
+            </section>
 
-        <section id="pokemon-count" class="pokemon-count"></section>
+            <section id="pokemon-count" class="pokemon-count"></section>
 
-        <section id="pokemon-grid" class="pokemon-grid">
-            <div class="loading">
-                <div class="pokeball-spinner"></div>
-                <p>Chargement des Pokémon...</p>
+            <section id="pokemon-grid" class="pokemon-grid">
+                <div class="loading">
+                    <div class="pokeball-spinner"></div>
+                    <p>Chargement des Pokémon...</p>
+                </div>
+            </section>
+
+            <div id="scroll-sentinel" class="scroll-sentinel"></div>
+        </div>
+
+        <!-- ===== TYPE CHART VIEW ===== -->
+        <div id="type-chart-view" class="page-view" style="display:none">
+            <div class="view-header">
+                <h2>💪 Table des Types</h2>
+                <p>Efficacité des types en attaque (lignes) vs défense (colonnes)</p>
             </div>
-        </section>
+            <div id="type-chart-container" class="type-chart-scroll"></div>
+            <div class="type-chart-legend">
+                <span class="legend-item super-effective">2× Super efficace</span>
+                <span class="legend-item not-effective">½× Peu efficace</span>
+                <span class="legend-item immune">0× Immunité</span>
+                <span class="legend-item neutral">1× Normal</span>
+            </div>
+        </div>
 
-        <!-- Infinite scroll sentinel -->
-        <div id="scroll-sentinel" class="scroll-sentinel"></div>
+        <!-- ===== TEAM BUILDER VIEW ===== -->
+        <div id="team-view" class="page-view" style="display:none">
+            <div class="view-header">
+                <h2>💾 Constructeur d'Équipe</h2>
+                <p>Compose ton équipe de 6 Pokémon et analyse la couverture de types</p>
+            </div>
+            <div id="team-slots" class="team-slots"></div>
+            <div id="team-analysis" class="team-analysis"></div>
+            <div class="team-add-section">
+                <input type="text" id="team-search-input" placeholder="Rechercher un Pokémon à ajouter..." autocomplete="off">
+                <div id="team-search-results" class="team-search-results"></div>
+            </div>
+        </div>
+
+        <!-- ===== QUIZ VIEW ===== -->
+        <div id="quiz-view" class="page-view" style="display:none">
+            <div class="view-header">
+                <h2>🎯 Qui est ce Pokémon ?</h2>
+                <p>Devine le Pokémon à partir de sa silhouette !</p>
+            </div>
+            <div id="quiz-score" class="quiz-score">Score : 0 / 0</div>
+            <div id="quiz-container" class="quiz-container">
+                <div class="quiz-start-msg">
+                    <div class="emoji">🎮</div>
+                    <p>Prêt à jouer ?</p>
+                    <button class="quiz-start-btn" onclick="startQuiz()">Commencer !</button>
+                </div>
+            </div>
+        </div>
     </main>
 
     <!-- Modal détail -->

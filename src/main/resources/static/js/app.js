@@ -15,6 +15,14 @@ let currentOffset = 0;
 let isLoading = false;
 let currentCryAudio = null;
 
+// Team state
+let team = JSON.parse(localStorage.getItem('pokedex-team') || '[]');
+
+// Quiz state
+let quizScore = { correct: 0, total: 0 };
+let currentQuizPokemon = null;
+let quizRevealed = false;
+
 // ===== TYPE TRANSLATIONS =====
 const typeTranslations = {
     normal: 'Normal', fire: 'Feu', water: 'Eau', electric: 'Électrik',
@@ -23,6 +31,8 @@ const typeTranslations = {
     rock: 'Roche', ghost: 'Spectre', dragon: 'Dragon', dark: 'Ténèbres',
     steel: 'Acier', fairy: 'Fée'
 };
+
+const typeList = Object.keys(typeTranslations);
 
 const statNames = {
     hp: 'PV', attack: 'ATK', defense: 'DEF',
@@ -40,6 +50,29 @@ const learnMethodLabels = {
 const genRanges = {
     1: [1, 151], 2: [152, 251], 3: [252, 386], 4: [387, 493],
     5: [494, 649], 6: [650, 721], 7: [722, 809], 8: [810, 905], 9: [906, 1025]
+};
+
+// ===== TYPE EFFECTIVENESS CHART (Gen VI+) =====
+// TYPE_CHART[attacker][defender] = multiplier (default 1)
+const TYPE_CHART = {
+    normal:   { rock: 0.5, ghost: 0, steel: 0.5 },
+    fire:     { fire: 0.5, water: 0.5, grass: 2, ice: 2, bug: 2, rock: 0.5, dragon: 0.5, steel: 2 },
+    water:    { fire: 2, water: 0.5, grass: 0.5, ground: 2, rock: 2, dragon: 0.5 },
+    electric: { water: 2, electric: 0.5, grass: 0.5, ground: 0, flying: 2, dragon: 0.5 },
+    grass:    { fire: 0.5, water: 2, grass: 0.5, poison: 0.5, ground: 2, flying: 0.5, bug: 0.5, rock: 2, dragon: 0.5, steel: 0.5 },
+    ice:      { fire: 0.5, water: 0.5, grass: 2, ice: 0.5, ground: 2, flying: 2, dragon: 2, steel: 0.5 },
+    fighting: { normal: 2, ice: 2, poison: 0.5, flying: 0.5, psychic: 0.5, bug: 0.5, rock: 2, ghost: 0, dark: 2, steel: 2, fairy: 0.5 },
+    poison:   { grass: 2, poison: 0.5, ground: 0.5, rock: 0.5, ghost: 0.5, steel: 0, fairy: 2 },
+    ground:   { fire: 2, electric: 2, grass: 0.5, poison: 2, flying: 0, bug: 0.5, rock: 2, steel: 2 },
+    flying:   { electric: 0.5, grass: 2, fighting: 2, bug: 2, rock: 0.5, steel: 0.5 },
+    psychic:  { fighting: 2, poison: 2, psychic: 0.5, dark: 0, steel: 0.5 },
+    bug:      { fire: 0.5, grass: 2, fighting: 0.5, poison: 0.5, flying: 0.5, psychic: 2, ghost: 0.5, dark: 2, steel: 0.5, fairy: 0.5 },
+    rock:     { fire: 2, ice: 2, fighting: 0.5, ground: 0.5, flying: 2, bug: 2, steel: 0.5 },
+    ghost:    { normal: 0, psychic: 2, ghost: 2, dark: 0.5 },
+    dragon:   { dragon: 2, steel: 0.5, fairy: 0 },
+    dark:     { fighting: 0.5, psychic: 2, ghost: 2, dark: 0.5, fairy: 0.5 },
+    steel:    { fire: 0.5, water: 0.5, electric: 0.5, ice: 2, rock: 2, steel: 0.5, fairy: 2 },
+    fairy:    { fire: 0.5, fighting: 2, poison: 0.5, dragon: 2, dark: 2, steel: 0.5 }
 };
 
 // ===== DOM =====
@@ -90,11 +123,46 @@ function setupEventListeners() {
         btn.addEventListener('click', () => {
             navBtns.forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
-            currentView = btn.dataset.view;
-            applyFilters();
+            switchView(btn.dataset.view);
         });
     });
     themeToggle.addEventListener('click', toggleTheme);
+
+    // Team search
+    const teamSearchInput = document.getElementById('team-search-input');
+    if (teamSearchInput) {
+        teamSearchInput.addEventListener('input', debounce(searchTeamPokemon, 300));
+    }
+}
+
+// ===== VIEW SWITCHING =====
+function switchView(view) {
+    // Hide all views
+    document.getElementById('pokedex-view').style.display = 'none';
+    document.getElementById('type-chart-view').style.display = 'none';
+    document.getElementById('team-view').style.display = 'none';
+    document.getElementById('quiz-view').style.display = 'none';
+
+    currentView = view;
+
+    switch (view) {
+        case 'all':
+        case 'favorites':
+            document.getElementById('pokedex-view').style.display = '';
+            applyFilters();
+            break;
+        case 'types':
+            document.getElementById('type-chart-view').style.display = '';
+            renderTypeChart();
+            break;
+        case 'team':
+            document.getElementById('team-view').style.display = '';
+            renderTeamBuilder();
+            break;
+        case 'quiz':
+            document.getElementById('quiz-view').style.display = '';
+            break;
+    }
 }
 
 // ===== THEME =====
@@ -117,7 +185,8 @@ function toggleTheme() {
 function setupInfiniteScroll() {
     const observer = new IntersectionObserver((entries) => {
         entries.forEach(entry => {
-            if (entry.isIntersecting && !isLoading && currentOffset < MAX_POKEMON) {
+            if (entry.isIntersecting && !isLoading && currentOffset < MAX_POKEMON
+                && (currentView === 'all' || currentView === 'favorites')) {
                 loadPokemonBatch();
             }
         });
@@ -128,12 +197,11 @@ function setupInfiniteScroll() {
     observer.observe(scrollSentinel);
 }
 
-// ===== DATA LOADING (from our Spring Boot API) =====
+// ===== DATA LOADING =====
 async function loadPokemonBatch() {
     if (isLoading || currentOffset >= MAX_POKEMON) return;
     isLoading = true;
 
-    // Show loading indicator at bottom
     scrollSentinel.innerHTML = '<div class="loading"><div class="pokeball-spinner"></div><p>Chargement...</p></div>';
 
     try {
@@ -205,7 +273,7 @@ function applyFilters() {
     renderGrid();
 }
 
-// ===== RENDERING WITH CASCADE ANIMATION =====
+// ===== RENDERING =====
 function renderGrid() {
     if (displayedPokemon.length === 0) {
         grid.innerHTML = `
@@ -261,7 +329,6 @@ function toggleFavorite(id) {
 
 // ===== CRY SOUND =====
 function playCry(id) {
-    // Stop any currently playing cry
     if (currentCryAudio) {
         currentCryAudio.pause();
         currentCryAudio = null;
@@ -273,7 +340,6 @@ function playCry(id) {
     currentCryAudio = new Audio(`${CRY_BASE}/${id}.ogg`);
     currentCryAudio.volume = 0.3;
     currentCryAudio.play().catch(() => {
-        // Fallback: some cries might not exist
         if (btn) btn.classList.remove('playing');
     });
     currentCryAudio.addEventListener('ended', () => {
@@ -302,7 +368,7 @@ function toggleShiny(spriteNormal, spriteShiny) {
     }
 }
 
-// ===== MODAL / DETAIL (calls Spring Boot API) =====
+// ===== MODAL / DETAIL =====
 async function openDetail(id) {
     modal.classList.add('active');
     document.body.style.overflow = 'hidden';
@@ -322,6 +388,9 @@ async function openDetail(id) {
         const typeGradient = getTypeGradient(pokemon.types);
         const hasShiny = pokemon.spriteShiny && pokemon.spriteShiny !== 'null';
 
+        // Calculate defensive matchups
+        const defMatchups = getDefensiveMatchups(pokemon.types);
+
         modalBody.innerHTML = `
             <div class="modal-header" style="background: ${typeGradient}">
                 <span class="pokemon-id">#${String(pokemon.id).padStart(4, '0')}</span>
@@ -339,6 +408,9 @@ async function openDetail(id) {
                     ` : ''}
                     <button class="modal-fav-btn" onclick="toggleFavorite(${pokemon.id}); updateModalFav(${pokemon.id})">
                         ${favorites.includes(pokemon.id) ? '★ Favori' : '☆ Ajouter aux favoris'}
+                    </button>
+                    <button class="team-add-btn" onclick="addToTeamFromModal(${pokemon.id})">
+                        ➕ Équipe
                     </button>
                 </div>
             </div>
@@ -361,6 +433,9 @@ async function openDetail(id) {
                     </div>
                 </div>
                 <div class="description">${pokemon.description || 'Aucune description disponible.'}</div>
+
+                ${renderDefensiveMatchups(defMatchups)}
+
                 <div class="stats">
                     <h3>Statistiques</h3>
                     ${pokemon.stats.map(s => `
@@ -381,11 +456,21 @@ async function openDetail(id) {
                 </div>
                 ${renderEvolutions(pokemon.evolutions)}
                 ${renderMoves(pokemon.moves)}
+                <div id="encounters-section" class="encounters-section">
+                    <h3>Localisations</h3>
+                    <div id="encounters-content" class="encounters-loading">
+                        <div class="pokeball-spinner" style="width:30px;height:30px;border-width:3px"></div>
+                        <span>Chargement...</span>
+                    </div>
+                </div>
             </div>
         `;
 
         // Auto-play cry on open
         playCry(pokemon.id);
+
+        // Load encounters async
+        loadEncounters(pokemon.id);
 
     } catch (err) {
         modalBody.innerHTML = `
@@ -396,7 +481,101 @@ async function openDetail(id) {
     }
 }
 
-// ===== RENDER EVOLUTIONS WITH CONDITIONS =====
+// ===== DEFENSIVE MATCHUPS =====
+function getEffectiveness(attackType, defenseType) {
+    if (TYPE_CHART[attackType] && TYPE_CHART[attackType][defenseType] !== undefined) {
+        return TYPE_CHART[attackType][defenseType];
+    }
+    return 1;
+}
+
+function getDefensiveMatchups(types) {
+    const matchups = {};
+    typeList.forEach(attackType => {
+        let multiplier = 1;
+        types.forEach(defType => {
+            multiplier *= getEffectiveness(attackType, defType);
+        });
+        matchups[attackType] = multiplier;
+    });
+    return matchups;
+}
+
+function renderDefensiveMatchups(matchups) {
+    const weaknesses = [];
+    const resistances = [];
+    const immunities = [];
+
+    Object.entries(matchups).forEach(([type, mult]) => {
+        if (mult === 0) immunities.push({ type, mult });
+        else if (mult > 1) weaknesses.push({ type, mult });
+        else if (mult < 1) resistances.push({ type, mult });
+    });
+
+    if (weaknesses.length === 0 && resistances.length === 0 && immunities.length === 0) return '';
+
+    let html = '<div class="matchups-section"><h3>Forces / Faiblesses</h3>';
+
+    if (weaknesses.length > 0) {
+        html += '<div class="matchup-group"><div class="matchup-label">Faiblesses</div><div class="matchup-badges">';
+        weaknesses.sort((a, b) => b.mult - a.mult).forEach(w => {
+            html += `<span class="type-badge type-${w.type} matchup-badge">${typeTranslations[w.type]} <small>×${w.mult}</small></span>`;
+        });
+        html += '</div></div>';
+    }
+
+    if (resistances.length > 0) {
+        html += '<div class="matchup-group"><div class="matchup-label">Résistances</div><div class="matchup-badges">';
+        resistances.sort((a, b) => a.mult - b.mult).forEach(r => {
+            html += `<span class="type-badge type-${r.type} matchup-badge resist">${typeTranslations[r.type]} <small>×${r.mult}</small></span>`;
+        });
+        html += '</div></div>';
+    }
+
+    if (immunities.length > 0) {
+        html += '<div class="matchup-group"><div class="matchup-label">Immunités</div><div class="matchup-badges">';
+        immunities.forEach(i => {
+            html += `<span class="type-badge type-${i.type} matchup-badge immune-badge">${typeTranslations[i.type]} <small>×0</small></span>`;
+        });
+        html += '</div></div>';
+    }
+
+    html += '</div>';
+    return html;
+}
+
+// ===== ENCOUNTERS / LOCATIONS =====
+async function loadEncounters(id) {
+    try {
+        const res = await fetch(`${API_BASE}/pokemon/${id}/encounters`);
+        const encounters = await res.json();
+        const container = document.getElementById('encounters-content');
+        if (!container) return;
+
+        if (encounters.length === 0) {
+            container.innerHTML = '<p class="no-encounters">Aucune localisation connue (légendaire, starter, fossile...)</p>';
+            return;
+        }
+
+        container.innerHTML = encounters.map(enc => {
+            const versions = enc.versions.map(v =>
+                `<span class="encounter-version">${v.version} (${v.maxChance}%)</span>`
+            ).join('');
+            return `
+                <div class="encounter-item">
+                    <div class="encounter-location">📍 ${enc.location}</div>
+                    <div class="encounter-versions">${versions}</div>
+                </div>
+            `;
+        }).join('');
+
+    } catch (err) {
+        const container = document.getElementById('encounters-content');
+        if (container) container.innerHTML = '<p class="no-encounters">Impossible de charger les localisations.</p>';
+    }
+}
+
+// ===== RENDER EVOLUTIONS =====
 function renderEvolutions(evolutions) {
     if (!evolutions || evolutions.length <= 1) return '';
 
@@ -498,11 +677,320 @@ function updateModalFav(id) {
 function closeModal() {
     modal.classList.remove('active');
     document.body.style.overflow = '';
-    // Stop cry when closing modal
     if (currentCryAudio) {
         currentCryAudio.pause();
         currentCryAudio = null;
     }
+}
+
+// ================================================================
+//                      TYPE CHART VIEW
+// ================================================================
+function renderTypeChart() {
+    const container = document.getElementById('type-chart-container');
+    if (!container) return;
+
+    let html = '<table class="type-chart-table"><thead><tr><th class="corner-cell">ATK ↓ / DEF →</th>';
+
+    // Column headers (defending types)
+    typeList.forEach(t => {
+        html += `<th><span class="type-badge type-${t} tc-badge">${typeTranslations[t]}</span></th>`;
+    });
+    html += '</tr></thead><tbody>';
+
+    // Rows (attacking types)
+    typeList.forEach(atkType => {
+        html += `<tr><td><span class="type-badge type-${atkType} tc-badge">${typeTranslations[atkType]}</span></td>`;
+        typeList.forEach(defType => {
+            const eff = getEffectiveness(atkType, defType);
+            let cellClass = 'tc-neutral';
+            let label = '';
+            if (eff === 2) { cellClass = 'tc-super'; label = '2'; }
+            else if (eff === 0.5) { cellClass = 'tc-not'; label = '½'; }
+            else if (eff === 0) { cellClass = 'tc-immune'; label = '0'; }
+            html += `<td class="tc-cell ${cellClass}">${label}</td>`;
+        });
+        html += '</tr>';
+    });
+
+    html += '</tbody></table>';
+    container.innerHTML = html;
+}
+
+// ================================================================
+//                      TEAM BUILDER
+// ================================================================
+function renderTeamBuilder() {
+    renderTeamSlots();
+    renderTeamAnalysis();
+}
+
+function renderTeamSlots() {
+    const container = document.getElementById('team-slots');
+    if (!container) return;
+
+    let html = '';
+    for (let i = 0; i < 6; i++) {
+        const member = team[i];
+        if (member) {
+            html += `
+                <div class="team-slot filled" onclick="openDetail(${member.id})">
+                    <button class="team-remove" onclick="event.stopPropagation(); removeFromTeam(${i})" title="Retirer">×</button>
+                    <div class="slot-bg" style="background: ${getTypeGradient(member.types)}"></div>
+                    <img src="${member.sprite}" alt="${member.name}">
+                    <div class="slot-name">${member.name}</div>
+                    <div class="slot-types">
+                        ${member.types.map(t => `<span class="type-badge type-${t} small-badge">${typeTranslations[t]}</span>`).join('')}
+                    </div>
+                </div>
+            `;
+        } else {
+            html += `
+                <div class="team-slot empty">
+                    <div class="slot-placeholder">+</div>
+                    <div class="slot-label">Vide</div>
+                </div>
+            `;
+        }
+    }
+    container.innerHTML = html;
+}
+
+function renderTeamAnalysis() {
+    const container = document.getElementById('team-analysis');
+    if (!container || team.length === 0) {
+        if (container) container.innerHTML = '<p class="team-empty-msg">Ajoute des Pokémon à ton équipe pour voir l\'analyse de couverture !</p>';
+        return;
+    }
+
+    // Calculate team defensive matchups
+    const teamWeaknesses = {};
+    const teamResistances = {};
+    const teamImmunities = {};
+
+    typeList.forEach(atkType => {
+        let weakCount = 0;
+        let resistCount = 0;
+        let immuneCount = 0;
+
+        team.forEach(member => {
+            const matchup = getDefensiveMatchups(member.types);
+            if (matchup[atkType] === 0) immuneCount++;
+            else if (matchup[atkType] > 1) weakCount++;
+            else if (matchup[atkType] < 1) resistCount++;
+        });
+
+        teamWeaknesses[atkType] = weakCount;
+        teamResistances[atkType] = resistCount;
+        teamImmunities[atkType] = immuneCount;
+    });
+
+    // Offensive coverage: which types can we hit super-effectively?
+    const offensiveCoverage = {};
+    typeList.forEach(defType => {
+        let covered = false;
+        team.forEach(member => {
+            member.types.forEach(atkType => {
+                if (getEffectiveness(atkType, defType) > 1) covered = true;
+            });
+        });
+        offensiveCoverage[defType] = covered;
+    });
+
+    const uncoveredTypes = typeList.filter(t => !offensiveCoverage[t]);
+    const dangerTypes = typeList.filter(t => teamWeaknesses[t] >= 3);
+
+    let html = '<div class="analysis-grid">';
+
+    // Offensive coverage
+    html += '<div class="analysis-card"><h4>⚔️ Couverture offensive</h4><p class="analysis-desc">Types touchés en super efficace par les types de ton équipe</p><div class="coverage-badges">';
+    typeList.forEach(t => {
+        const covered = offensiveCoverage[t];
+        html += `<span class="type-badge type-${t} coverage-badge ${covered ? 'covered' : 'not-covered'}">${typeTranslations[t]}</span>`;
+    });
+    html += '</div>';
+    if (uncoveredTypes.length > 0) {
+        html += `<p class="analysis-warn">⚠️ Non couvert : ${uncoveredTypes.map(t => typeTranslations[t]).join(', ')}</p>`;
+    } else {
+        html += '<p class="analysis-ok">✅ Tous les types sont couverts !</p>';
+    }
+    html += '</div>';
+
+    // Defensive analysis
+    html += '<div class="analysis-card"><h4>🛡️ Analyse défensive</h4><p class="analysis-desc">Nombre de membres de l\'équipe faibles à chaque type</p><div class="defense-bars">';
+    typeList.forEach(t => {
+        const weak = teamWeaknesses[t];
+        const resist = teamResistances[t];
+        const immune = teamImmunities[t];
+        const barWidth = (weak / team.length) * 100;
+        const danger = weak >= 3 ? 'danger' : weak >= 2 ? 'warning' : '';
+        html += `
+            <div class="defense-row">
+                <span class="type-badge type-${t} small-badge">${typeTranslations[t]}</span>
+                <div class="defense-bar-bg">
+                    <div class="defense-bar ${danger}" style="width: ${barWidth}%"></div>
+                </div>
+                <span class="defense-count ${danger}">${weak}/${team.length}</span>
+            </div>
+        `;
+    });
+    html += '</div>';
+    if (dangerTypes.length > 0) {
+        html += `<p class="analysis-warn">🚨 Attention : ${dangerTypes.map(t => typeTranslations[t]).join(', ')} (3+ membres faibles)</p>`;
+    }
+    html += '</div>';
+
+    html += '</div>';
+    container.innerHTML = html;
+}
+
+function addToTeam(pokemon) {
+    if (team.length >= 6) {
+        alert('Ton équipe est déjà complète (6 Pokémon max) !');
+        return;
+    }
+    if (team.some(m => m.id === pokemon.id)) {
+        alert(`${pokemon.name} est déjà dans ton équipe !`);
+        return;
+    }
+    team.push({
+        id: pokemon.id,
+        name: pokemon.name,
+        types: pokemon.types,
+        sprite: pokemon.sprite
+    });
+    localStorage.setItem('pokedex-team', JSON.stringify(team));
+    renderTeamBuilder();
+}
+
+function addToTeamFromModal(id) {
+    const pokemon = allPokemon.find(p => p.id === id);
+    if (pokemon) {
+        addToTeam(pokemon);
+    }
+}
+
+function removeFromTeam(index) {
+    team.splice(index, 1);
+    localStorage.setItem('pokedex-team', JSON.stringify(team));
+    renderTeamBuilder();
+}
+
+function searchTeamPokemon() {
+    const input = document.getElementById('team-search-input');
+    const results = document.getElementById('team-search-results');
+    if (!input || !results) return;
+
+    const query = input.value.toLowerCase().trim();
+    if (query.length < 2) {
+        results.innerHTML = '';
+        results.style.display = 'none';
+        return;
+    }
+
+    const matches = allPokemon
+        .filter(p => p.name.includes(query) || String(p.id).includes(query))
+        .slice(0, 10);
+
+    if (matches.length === 0) {
+        results.innerHTML = '<div class="team-result-item">Aucun résultat</div>';
+    } else {
+        results.innerHTML = matches.map(p => `
+            <div class="team-result-item" onclick="addToTeam({id:${p.id},name:'${p.name}',types:${JSON.stringify(p.types)},sprite:'${p.sprite}'}); document.getElementById('team-search-input').value=''; document.getElementById('team-search-results').style.display='none';">
+                <img src="${p.sprite}" alt="${p.name}" class="team-result-img">
+                <span class="team-result-name">${p.name}</span>
+                <span class="team-result-types">${p.types.map(t => typeTranslations[t]).join(' / ')}</span>
+            </div>
+        `).join('');
+    }
+    results.style.display = 'block';
+}
+
+// ================================================================
+//                          QUIZ
+// ================================================================
+function startQuiz() {
+    if (allPokemon.length < 10) {
+        document.getElementById('quiz-container').innerHTML = `
+            <div class="quiz-start-msg">
+                <div class="emoji">⏳</div>
+                <p>Attends que les Pokémon soient chargés...</p>
+            </div>
+        `;
+        return;
+    }
+
+    quizRevealed = false;
+    // Pick a random Pokemon
+    currentQuizPokemon = allPokemon[Math.floor(Math.random() * allPokemon.length)];
+
+    // Generate 4 choices: 1 correct + 3 wrong
+    const wrongChoices = [];
+    while (wrongChoices.length < 3) {
+        const random = allPokemon[Math.floor(Math.random() * allPokemon.length)];
+        if (random.id !== currentQuizPokemon.id && !wrongChoices.some(w => w.id === random.id)) {
+            wrongChoices.push(random);
+        }
+    }
+
+    const allChoices = [currentQuizPokemon, ...wrongChoices];
+    // Shuffle
+    for (let i = allChoices.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [allChoices[i], allChoices[j]] = [allChoices[j], allChoices[i]];
+    }
+
+    const container = document.getElementById('quiz-container');
+    container.innerHTML = `
+        <div class="quiz-pokemon">
+            <img id="quiz-img" src="${currentQuizPokemon.sprite}" alt="?" class="quiz-silhouette">
+        </div>
+        <div class="quiz-choices">
+            ${allChoices.map(c => `
+                <button class="quiz-choice" onclick="checkQuizAnswer('${c.name}', this)" data-name="${c.name}">
+                    ${c.name}
+                </button>
+            `).join('')}
+        </div>
+    `;
+}
+
+function checkQuizAnswer(name, btn) {
+    if (quizRevealed) return;
+    quizRevealed = true;
+    quizScore.total++;
+
+    const correct = name === currentQuizPokemon.name;
+    if (correct) quizScore.correct++;
+
+    // Reveal the image
+    const img = document.getElementById('quiz-img');
+    if (img) img.classList.remove('quiz-silhouette');
+
+    // Mark buttons
+    document.querySelectorAll('.quiz-choice').forEach(b => {
+        if (b.dataset.name === currentQuizPokemon.name) {
+            b.classList.add('correct');
+        } else if (b === btn && !correct) {
+            b.classList.add('wrong');
+        }
+        b.disabled = true;
+    });
+
+    // Update score
+    document.getElementById('quiz-score').textContent = `Score : ${quizScore.correct} / ${quizScore.total}`;
+
+    // Next button
+    const container = document.getElementById('quiz-container');
+    const nextDiv = document.createElement('div');
+    nextDiv.className = 'quiz-next';
+    nextDiv.innerHTML = `
+        <p class="quiz-result ${correct ? 'correct' : 'wrong'}">
+            ${correct ? '✅ Bravo !' : `❌ C'était ${currentQuizPokemon.name} !`}
+        </p>
+        <button class="quiz-next-btn" onclick="startQuiz()">Suivant →</button>
+    `;
+    container.appendChild(nextDiv);
 }
 
 // ===== HELPERS =====
