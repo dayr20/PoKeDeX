@@ -1697,6 +1697,294 @@ main {
     color: #dc3232;
 }
 
+/* ===== RANDOM BUTTON ===== */
+.random-btn {
+    background: rgba(255, 215, 0, 0.15) !important;
+    border-color: rgba(255, 215, 0, 0.5) !important;
+}
+
+.random-btn:hover {
+    background: #ffd700 !important;
+    color: #333 !important;
+    border-color: #ffd700 !important;
+}
+
+/* ================================================================
+   RADAR CHART
+   ================================================================ */
+.radar-chart-container {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 1rem;
+}
+
+.radar-chart {
+    width: 220px;
+    height: 220px;
+}
+
+.radar-label {
+    fill: #999;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.radar-value {
+    fill: white;
+    font-size: 9.5px;
+    font-weight: 700;
+}
+
+/* ================================================================
+   COMPARATOR
+   ================================================================ */
+.compare-selectors {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 1rem;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+}
+
+.compare-search-wrap {
+    position: relative;
+    flex: 1;
+    max-width: 300px;
+    min-width: 200px;
+}
+
+.compare-search {
+    width: 100%;
+    padding: 0.85rem 1.2rem;
+    border: 2px solid rgba(255, 255, 255, 0.1);
+    border-radius: 30px;
+    font-size: 1rem;
+    outline: none;
+    background: rgba(255, 255, 255, 0.08);
+    color: #e0e0e0;
+    transition: border-color 0.3s;
+    text-transform: capitalize;
+}
+
+.compare-search::placeholder {
+    color: #888;
+    text-transform: none;
+}
+
+.compare-search:focus {
+    border-color: #dc0a2d;
+}
+
+.compare-results {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: #1e2a4a;
+    border-radius: 14px;
+    margin-top: 0.4rem;
+    max-height: 280px;
+    overflow-y: auto;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    z-index: 50;
+}
+
+.compare-result-item {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.5rem 0.9rem;
+    cursor: pointer;
+    transition: background 0.15s;
+    text-transform: capitalize;
+    font-weight: 500;
+    color: white;
+}
+
+.compare-result-item:hover {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.compare-result-item img {
+    width: 36px;
+    height: 36px;
+    object-fit: contain;
+}
+
+.compare-vs {
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: #dc0a2d;
+    padding-top: 0.6rem;
+    text-shadow: 0 2px 8px rgba(220, 10, 45, 0.3);
+}
+
+/* Compare Cards */
+.compare-cards {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+}
+
+.cmp-card {
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 18px;
+    overflow: hidden;
+    width: 200px;
+    cursor: pointer;
+    transition: transform 0.2s;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.cmp-card:hover {
+    transform: translateY(-4px);
+}
+
+.cmp-card-header {
+    padding: 1.5rem;
+    text-align: center;
+}
+
+.cmp-card-header img {
+    width: 120px;
+    height: 120px;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.3));
+}
+
+.cmp-card-info {
+    padding: 0.75rem 1rem 1rem;
+    text-align: center;
+}
+
+.cmp-card-info h3 {
+    text-transform: capitalize;
+    color: white;
+    font-size: 1.1rem;
+    margin-bottom: 0.3rem;
+}
+
+.cmp-types {
+    display: flex;
+    justify-content: center;
+    gap: 0.3rem;
+    margin-bottom: 0.25rem;
+}
+
+.cmp-meta {
+    font-size: 0.75rem;
+    color: #888;
+}
+
+.cmp-vs-big {
+    font-size: 2.5rem;
+}
+
+/* Compare Stats */
+.cmp-stats-section {
+    background: rgba(255, 255, 255, 0.04);
+    border-radius: 18px;
+    padding: 1.5rem;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.cmp-stats-section h3 {
+    text-align: center;
+    color: #dc0a2d;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 1.25rem;
+}
+
+.cmp-stat-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.6rem;
+}
+
+.cmp-val {
+    min-width: 35px;
+    font-weight: 700;
+    font-size: 0.85rem;
+    color: #888;
+}
+
+.cmp-val:first-child {
+    text-align: right;
+}
+
+.cmp-val.winner {
+    color: #4eb94e;
+}
+
+.cmp-bars {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.cmp-stat-name {
+    min-width: 36px;
+    text-align: center;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #aaa;
+    text-transform: uppercase;
+}
+
+.cmp-bar-left {
+    flex: 1;
+    height: 10px;
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 5px;
+    overflow: hidden;
+    display: flex;
+    justify-content: flex-end;
+}
+
+.cmp-bar-right {
+    flex: 1;
+    height: 10px;
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 5px;
+    overflow: hidden;
+}
+
+.cmp-bar-fill {
+    height: 100%;
+    border-radius: 5px;
+    background: #555;
+    transition: width 0.6s ease;
+}
+
+.cmp-bar-fill.winner {
+    background: linear-gradient(90deg, #4eb94e, #3da33d);
+}
+
+.cmp-bar-fill.total {
+    background: #dc0a2d;
+}
+
+.cmp-bar-fill.total.winner {
+    background: linear-gradient(90deg, #ffd700, #ffb800);
+}
+
+.cmp-total {
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 2px solid rgba(255, 255, 255, 0.08);
+}
+
 /* ============================================
    LIGHT THEME
    ============================================ */
@@ -1983,6 +2271,62 @@ main {
     background: #ddd;
 }
 
+/* Light theme - Radar */
+[data-theme="light"] .radar-label {
+    fill: #888;
+}
+
+[data-theme="light"] .radar-value {
+    fill: #333;
+}
+
+/* Light theme - Comparator */
+[data-theme="light"] .compare-search {
+    background: white;
+    border-color: #ddd;
+    color: #333;
+}
+
+[data-theme="light"] .compare-results {
+    background: white;
+    border-color: #ddd;
+}
+
+[data-theme="light"] .compare-result-item {
+    color: #333;
+}
+
+[data-theme="light"] .compare-result-item:hover {
+    background: #f8f8f8;
+}
+
+[data-theme="light"] .cmp-card {
+    background: white;
+    border-color: #eee;
+}
+
+[data-theme="light"] .cmp-card-info h3 {
+    color: #333;
+}
+
+[data-theme="light"] .cmp-stats-section {
+    background: white;
+    border-color: #eee;
+}
+
+[data-theme="light"] .cmp-bar-left,
+[data-theme="light"] .cmp-bar-right {
+    background: #eee;
+}
+
+[data-theme="light"] .cmp-bar-fill {
+    background: #bbb;
+}
+
+[data-theme="light"] .cmp-total {
+    border-color: #eee;
+}
+
 /* ===== RESPONSIVE ===== */
 @media (max-width: 768px) {
     nav {
@@ -2000,6 +2344,19 @@ main {
 
     .quiz-choices {
         grid-template-columns: 1fr;
+    }
+
+    .compare-cards {
+        flex-direction: column;
+    }
+
+    .cmp-card {
+        width: 100%;
+        max-width: 250px;
+    }
+
+    .cmp-vs-big {
+        font-size: 1.5rem;
     }
 
     .quiz-pokemon img {

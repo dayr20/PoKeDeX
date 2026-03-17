@@ -22,6 +22,8 @@
                 <button class="nav-btn" data-view="types">💪 Types</button>
                 <button class="nav-btn" data-view="team">💾 Équipe</button>
                 <button class="nav-btn" data-view="quiz">🎯 Quiz</button>
+                <button class="nav-btn" data-view="compare">⚔️ Comparer</button>
+                <button class="nav-btn random-btn" onclick="openRandomPokemon()" title="Pokémon aléatoire">🎲</button>
                 <button class="theme-toggle" id="theme-toggle" title="Changer de thème">
                     🌙
                 </button>
@@ -116,6 +118,26 @@
                     <button class="quiz-start-btn" onclick="startQuiz()">Commencer !</button>
                 </div>
             </div>
+        </div>
+
+        <!-- ===== COMPARE VIEW ===== -->
+        <div id="compare-view" class="page-view" style="display:none">
+            <div class="view-header">
+                <h2>⚔️ Comparateur Pokémon</h2>
+                <p>Compare les stats de 2 Pokémon côte à côte</p>
+            </div>
+            <div class="compare-selectors">
+                <div class="compare-search-wrap">
+                    <input type="text" id="compare-search-1" class="compare-search" placeholder="Pokémon 1..." autocomplete="off">
+                    <div id="compare-results-1" class="compare-results"></div>
+                </div>
+                <div class="compare-vs">VS</div>
+                <div class="compare-search-wrap">
+                    <input type="text" id="compare-search-2" class="compare-search" placeholder="Pokémon 2..." autocomplete="off">
+                    <div id="compare-results-2" class="compare-results"></div>
+                </div>
+            </div>
+            <div id="compare-content"></div>
         </div>
     </main>
 

@@ -134,13 +134,22 @@ function setupEventListeners() {
         teamSearchInput.addEventListener('input', debounce(searchTeamPokemon, 300));
     }
 
-    // Close team search results when clicking outside
+    // Close dropdowns when clicking outside
     document.addEventListener('click', (e) => {
-        const results = document.getElementById('team-search-results');
-        const input = document.getElementById('team-search-input');
-        if (results && input && !results.contains(e.target) && e.target !== input) {
-            results.style.display = 'none';
+        // Team search
+        const teamResults = document.getElementById('team-search-results');
+        const teamInput = document.getElementById('team-search-input');
+        if (teamResults && teamInput && !teamResults.contains(e.target) && e.target !== teamInput) {
+            teamResults.style.display = 'none';
         }
+        // Compare searches
+        [1, 2].forEach(slot => {
+            const r = document.getElementById(`compare-results-${slot}`);
+            const inp = document.getElementById(`compare-search-${slot}`);
+            if (r && inp && !r.contains(e.target) && e.target !== inp) {
+                r.style.display = 'none';
+            }
+        });
     });
 }
 
@@ -151,6 +160,7 @@ function switchView(view) {
     document.getElementById('type-chart-view').style.display = 'none';
     document.getElementById('team-view').style.display = 'none';
     document.getElementById('quiz-view').style.display = 'none';
+    document.getElementById('compare-view').style.display = 'none';
 
     currentView = view;
 
@@ -171,7 +181,17 @@ function switchView(view) {
         case 'quiz':
             document.getElementById('quiz-view').style.display = '';
             break;
+        case 'compare':
+            document.getElementById('compare-view').style.display = '';
+            initCompare();
+            break;
     }
+}
+
+// ===== RANDOM POKEMON =====
+function openRandomPokemon() {
+    const randomId = Math.floor(Math.random() * MAX_POKEMON) + 1;
+    openDetail(randomId);
 }
 
 // ===== THEME =====
@@ -447,6 +467,7 @@ async function openDetail(id) {
 
                 <div class="stats">
                     <h3>Statistiques</h3>
+                    ${renderRadarChart(pokemon.stats)}
                     ${pokemon.stats.map(s => `
                         <div class="stat-row">
                             <span class="stat-name">${statNames[s.name] || s.name}</span>
@@ -1025,6 +1046,225 @@ function checkQuizAnswer(name, btn) {
         <button class="quiz-next-btn" onclick="startQuiz()">Suivant →</button>
     `;
     container.appendChild(nextDiv);
+}
+
+// ================================================================
+//                      RADAR CHART (SVG)
+// ================================================================
+function renderRadarChart(stats) {
+    const cx = 120, cy = 120, r = 85;
+    const statOrder = ['hp', 'attack', 'defense', 'speed', 'special-defense', 'special-attack'];
+    const labels = ['PV', 'ATK', 'DEF', 'VIT', 'ASD', 'ATS'];
+    const maxStat = 255;
+
+    const values = statOrder.map(name => {
+        const stat = stats.find(s => s.name === name);
+        return stat ? stat.value : 0;
+    });
+
+    function polarToXY(angle, distance) {
+        return {
+            x: cx + distance * Math.cos(angle - Math.PI / 2),
+            y: cy + distance * Math.sin(angle - Math.PI / 2)
+        };
+    }
+
+    // Grid hexagons
+    let gridHtml = '';
+    [0.25, 0.5, 0.75, 1].forEach(level => {
+        const pts = Array.from({length: 6}, (_, i) => {
+            const p = polarToXY((Math.PI * 2 * i) / 6, r * level);
+            return `${p.x},${p.y}`;
+        });
+        gridHtml += `<polygon points="${pts.join(' ')}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>`;
+    });
+
+    // Axis lines
+    let axesHtml = '';
+    for (let i = 0; i < 6; i++) {
+        const p = polarToXY((Math.PI * 2 * i) / 6, r);
+        axesHtml += `<line x1="${cx}" y1="${cy}" x2="${p.x}" y2="${p.y}" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>`;
+    }
+
+    // Stat polygon
+    const statPts = values.map((val, i) => {
+        const p = polarToXY((Math.PI * 2 * i) / 6, r * (val / maxStat));
+        return `${p.x},${p.y}`;
+    });
+
+    // Dots
+    let dotsHtml = '';
+    values.forEach((val, i) => {
+        const p = polarToXY((Math.PI * 2 * i) / 6, r * (val / maxStat));
+        dotsHtml += `<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="#dc0a2d" stroke="white" stroke-width="1"/>`;
+    });
+
+    // Labels
+    let labelsHtml = '';
+    values.forEach((val, i) => {
+        const p = polarToXY((Math.PI * 2 * i) / 6, r + 28);
+        labelsHtml += `<text x="${p.x}" y="${p.y - 6}" text-anchor="middle" dominant-baseline="central" class="radar-label">${labels[i]}</text>`;
+        labelsHtml += `<text x="${p.x}" y="${p.y + 8}" text-anchor="middle" dominant-baseline="central" class="radar-value">${val}</text>`;
+    });
+
+    return `
+        <div class="radar-chart-container">
+            <svg viewBox="0 0 240 240" class="radar-chart">
+                ${gridHtml}
+                ${axesHtml}
+                <polygon points="${statPts.join(' ')}" fill="rgba(220, 10, 45, 0.2)" stroke="#dc0a2d" stroke-width="2.5"/>
+                ${dotsHtml}
+                ${labelsHtml}
+            </svg>
+        </div>
+    `;
+}
+
+// ================================================================
+//                      COMPARATOR
+// ================================================================
+let compareSlots = [null, null];
+let compareDetails = [null, null];
+
+function initCompare() {
+    const input1 = document.getElementById('compare-search-1');
+    const input2 = document.getElementById('compare-search-2');
+
+    // Remove old listeners by cloning
+    ['compare-search-1', 'compare-search-2'].forEach((id, idx) => {
+        const el = document.getElementById(id);
+        const clone = el.cloneNode(true);
+        el.parentNode.replaceChild(clone, el);
+        clone.addEventListener('input', debounce(() => searchCompare(idx + 1), 300));
+    });
+}
+
+function searchCompare(slot) {
+    const input = document.getElementById(`compare-search-${slot}`);
+    const results = document.getElementById(`compare-results-${slot}`);
+    if (!input || !results) return;
+
+    const query = input.value.toLowerCase().trim();
+    if (query.length < 2) {
+        results.innerHTML = '';
+        results.style.display = 'none';
+        return;
+    }
+
+    const matches = allPokemon
+        .filter(p => p.name.includes(query) || String(p.id).includes(query))
+        .slice(0, 8);
+
+    if (matches.length === 0) {
+        results.innerHTML = '<div class="compare-result-item">Aucun résultat</div>';
+    } else {
+        results.innerHTML = matches.map(p => `
+            <div class="compare-result-item" onclick="selectCompare(${slot}, ${p.id})">
+                <img src="${p.sprite}" alt="${p.name}">
+                <span>${p.name}</span>
+            </div>
+        `).join('');
+    }
+    results.style.display = 'block';
+}
+
+async function selectCompare(slot, id) {
+    const input = document.getElementById(`compare-search-${slot}`);
+    const results = document.getElementById(`compare-results-${slot}`);
+    const pokemon = allPokemon.find(p => p.id === id);
+
+    if (input && pokemon) input.value = pokemon.name;
+    if (results) results.style.display = 'none';
+
+    compareSlots[slot - 1] = pokemon;
+
+    // Fetch full detail
+    try {
+        const res = await fetch(`${API_BASE}/pokemon/${id}`);
+        if (res.ok) {
+            compareDetails[slot - 1] = await res.json();
+        }
+    } catch (e) {}
+
+    if (compareSlots[0] && compareSlots[1] && compareDetails[0] && compareDetails[1]) {
+        renderComparison();
+    }
+}
+
+function renderComparison() {
+    const p1 = compareDetails[0];
+    const p2 = compareDetails[1];
+    const container = document.getElementById('compare-content');
+    if (!container) return;
+
+    const total1 = p1.stats.reduce((a, s) => a + s.value, 0);
+    const total2 = p2.stats.reduce((a, s) => a + s.value, 0);
+
+    let statsHtml = '';
+    const statOrder = ['hp', 'attack', 'defense', 'special-attack', 'special-defense', 'speed'];
+    statOrder.forEach(name => {
+        const s1 = p1.stats.find(s => s.name === name);
+        const s2 = p2.stats.find(s => s.name === name);
+        const v1 = s1 ? s1.value : 0;
+        const v2 = s2 ? s2.value : 0;
+        const max = 255;
+        const winner = v1 > v2 ? 'left' : v2 > v1 ? 'right' : '';
+
+        statsHtml += `
+            <div class="cmp-stat-row">
+                <span class="cmp-val ${winner === 'left' ? 'winner' : ''}">${v1}</span>
+                <div class="cmp-bars">
+                    <div class="cmp-bar-left">
+                        <div class="cmp-bar-fill ${winner === 'left' ? 'winner' : ''}" style="width: ${(v1 / max) * 100}%"></div>
+                    </div>
+                    <span class="cmp-stat-name">${statNames[name] || name}</span>
+                    <div class="cmp-bar-right">
+                        <div class="cmp-bar-fill ${winner === 'right' ? 'winner' : ''}" style="width: ${(v2 / max) * 100}%"></div>
+                    </div>
+                </div>
+                <span class="cmp-val ${winner === 'right' ? 'winner' : ''}">${v2}</span>
+            </div>
+        `;
+    });
+
+    container.innerHTML = `
+        <div class="compare-cards">
+            <div class="cmp-card" onclick="openDetail(${p1.id})">
+                <div class="cmp-card-header" style="background: ${getTypeGradient(p1.types)}">
+                    <img src="${p1.sprite}" alt="${p1.name}">
+                </div>
+                <div class="cmp-card-info">
+                    <h3>${p1.name}</h3>
+                    <div class="cmp-types">${p1.types.map(t => `<span class="type-badge type-${t} small-badge">${typeTranslations[t]}</span>`).join('')}</div>
+                    <div class="cmp-meta">${(p1.height / 10).toFixed(1)}m · ${(p1.weight / 10).toFixed(1)}kg</div>
+                </div>
+            </div>
+            <div class="cmp-vs-big">⚔️</div>
+            <div class="cmp-card" onclick="openDetail(${p2.id})">
+                <div class="cmp-card-header" style="background: ${getTypeGradient(p2.types)}">
+                    <img src="${p2.sprite}" alt="${p2.name}">
+                </div>
+                <div class="cmp-card-info">
+                    <h3>${p2.name}</h3>
+                    <div class="cmp-types">${p2.types.map(t => `<span class="type-badge type-${t} small-badge">${typeTranslations[t]}</span>`).join('')}</div>
+                    <div class="cmp-meta">${(p2.height / 10).toFixed(1)}m · ${(p2.weight / 10).toFixed(1)}kg</div>
+                </div>
+            </div>
+        </div>
+        <div class="cmp-stats-section">
+            <h3>📊 Comparaison des stats</h3>
+            ${statsHtml}
+            <div class="cmp-stat-row cmp-total">
+                <span class="cmp-val ${total1 > total2 ? 'winner' : ''}">${total1}</span>
+                <div class="cmp-bars">
+                    <div class="cmp-bar-left"><div class="cmp-bar-fill total ${total1 >= total2 ? 'winner' : ''}" style="width: ${(total1 / 800) * 100}%"></div></div>
+                    <span class="cmp-stat-name">TOTAL</span>
+                    <div class="cmp-bar-right"><div class="cmp-bar-fill total ${total2 >= total1 ? 'winner' : ''}" style="width: ${(total2 / 800) * 100}%"></div></div>
+                </div>
+                <span class="cmp-val ${total2 > total1 ? 'winner' : ''}">${total2}</span>
+            </div>
+        </div>
+    `;
 }
 
 // ===== HELPERS =====
